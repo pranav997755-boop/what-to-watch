@@ -346,7 +346,7 @@ function detail(out, index) {
   const scores = m.anime ? (m.rating ? [["AniList", `${m.rating}/10`]] : []) : out.live ? m.scores : m.rating ? [["IMDb", `about ${m.rating}/10`]] : [];
   const reason = m.anime ? "See JustWatch below for where to stream it in India." : !p ? (out.live ? "No supported subscription app lists it right now." : "Streaming app not checked yet. See JustWatch below.")
     : m.checked ? `Checked ${m.checked}. Availability data from JustWatch.`
-    : !out.live ? "Demo listing, not verified. Add keys in Settings for real availability."
+    : !out.live ? "Not verified yet. Please check JustWatch below."
     : owned.includes(platform) ? "Auto-picked from the apps you have."
     : "Not on your selected apps, but available here.";
   const elsewhere = [
@@ -422,7 +422,7 @@ function detail(out, index) {
 
     shelf(out.live ? "Viewers also liked" : "Similar in this catalogue", similar || [], openSimilar)));
 
-  // Demo mode: fill in cast, crew and a longer synopsis once they arrive.
+  // Without live data, fill in cast, crew and a longer synopsis once they arrive.
   if (!out.live && !m.anime && !m.daily) {
     source.textContent = "Loading more details…";
     wikiDetails(m).then(d => {
@@ -436,11 +436,6 @@ function detail(out, index) {
 
 /* ---------- Header controls ---------- */
 const $ = id => document.getElementById(id);
-function badge() {
-  const live = !!keys().tmdb;
-  $("modeBadge").textContent = live ? "Live data" : "Demo mode";
-  $("modeBadge").classList.toggle("live", live);
-}
 $("homeBtn").onclick = welcome;
 $("profileBtn").onclick = () => { $("settings").close("cancel"); signup(); };
 $("tabHome").onclick = home;
@@ -461,10 +456,8 @@ $("settings").addEventListener("close", () => {
   localStorage.setItem("omdbKey", $("omdbKey").value.trim());
   localStorage.setItem("youtubeKey", $("youtubeKey").value.trim());
   providerCache = undefined;
-  badge();
 });
 
-badge();
 const local = ["localhost","127.0.0.1"].includes(location.hostname);
 $("keyFields").hidden = !local;
 // Makes the app installable and usable offline once it is online.
