@@ -176,7 +176,7 @@ h1,h2,h3,.brand{font-family:"Fraunces",Georgia,serif;font-weight:700;letter-spac
 .start.home h1 i{color:#ff8a70;font-weight:500}
 .start.home button{position:relative}
 .start.home .ghost{background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff26}
-.wall{position:absolute;top:-6px;left:-20px;right:-20px;height:70%;overflow:hidden;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 4px;-webkit-mask-image:linear-gradient(#0000,#000 12%,#000 55%,#0000);mask-image:linear-gradient(#0000,#000 12%,#000 55%,#0000)}
+.wall{position:absolute;top:-6px;left:-20px;right:-20px;height:calc(100% - 290px);overflow:hidden;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:0 4px;-webkit-mask-image:linear-gradient(#0000,#000 12%,#000 55%,#0000);mask-image:linear-gradient(#0000,#000 12%,#000 55%,#0000)}
 .wall>div{display:flex;flex-direction:column;align-self:start;animation:drift 46s linear infinite}
 .wall>div:nth-child(2){animation-duration:58s;animation-direction:reverse}
 .wall .poster{flex:none;margin-bottom:10px;border-radius:18px}
