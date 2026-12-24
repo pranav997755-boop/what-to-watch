@@ -123,10 +123,15 @@ function welcome() {
   if (!getProfile()) return signup();
   run++;
   setTab("");
-  const fan = visible().filter(m => m.poster && m.rating >= 8).sort(() => Math.random() - .5).slice(0, 3);
-  show(el("section", { class:"screen start" },
-    el("div", { class:"fan", "aria-hidden":"true" }, fan.map(poster)),
-    el("h1", {}, `Hi ${getProfile().name}, ready to pick?`),
+  const pool = visible().filter(m => m.poster).sort(() => Math.random() - .5).slice(0, 18);
+  // Each column is listed twice so the drift can loop without a gap.
+  const wall = el("div", { class:"wall", "aria-hidden":"true" }, [0,1,2].map(c => {
+    const column = pool.filter((_, i) => i % 3 === c);
+    return el("div", {}, [...column, ...column].map(poster));
+  }));
+  show(el("section", { class:"screen start home" }, wall,
+    el("p", { class:"kicker" }, `Hi ${getProfile().name}`),
+    el("h1", {}, "Tonight, watch something ", el("i", {}, "great.")),
     el("button", { class:"cta", onclick:start }, "Find"),
     el("button", { class:"ghost", onclick:() => { Sound.select(); home(); } }, "Browse collection")));
   document.body.classList.add("welcome");
