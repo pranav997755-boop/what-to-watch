@@ -146,8 +146,11 @@ function home() {
   setTab("Home");
   featured ||= visible().filter(m => m.rating >= 8.3).sort(() => Math.random() - .5)[0] || visible()[0];
   const browse = (list, m) => detail({ picks:list, live:false, dropped:[], browse:true }, list.indexOf(m));
-  const row = (title, filter, sort = (x,y) => y.rating - x.rating) => {
-    const list = visible().filter(filter).sort(sort).slice(0, 20);
+  // Scored and sorted once: thousands of titles are too many to redo for every row.
+  const ranked = visible().map(m => [score(m), m]).sort((x,y) => y[0] - x[0]).map(x => x[1]);
+  const row = (title, filter, sort) => {
+    const matches = ranked.filter(filter);
+    const list = (sort ? matches.sort(sort) : matches).slice(0, 20);
     return shelf(title, list, m => browse(list, m));
   };
   show(el("div", { class:"screen" },
@@ -168,24 +171,48 @@ function home() {
     daily?.new.length && profileAge() >= 18 && shelf(`New releases, checked ${daily.updated}`, daily.new,
       (m) => detail({ picks:[m], live:false, dropped:[], browse:true }, 0)),
     row("Most recommended across the web", m => m.sources.length > 1, (x,y) => y.sources.length - x.sources.length),
-    row("Top rated films", m => m.type === "movie" && !m.gem && m.rating),
+    row("Top rated films", m => m.type === "movie" && !m.gem && m.rating && (!m.tmdb || m.votes >= 500)),
     row("Series worth a weekend", m => m.type === "series"),
     row("Hidden gems you may have missed", m => m.gem),
     row("Latest", m => m.year >= 2021, (x,y) => y.year - x.year),
     orderedLangs().map(code => {
-      const name = LANGS[code], n = visible().filter(m => m.lang === code).length;
+      const name = LANGS[code], n = ranked.filter(m => m.lang === code).length;
       return n >= 3 && row(`In ${name}`, m => m.lang === code);
     }),
     row("Watch with the family", m => m.kid)));
 }
 
-// Every title the profile's age allows. The home rows only show the top of each.
+// Every title the profile's age allows, with search and filters. Shown a screenful at a time.
 function allTitles() {
   run++;
   setTab("Home");
-  const list = visible().sort((x,y) => x.title.localeCompare(y.title));
+  const list = visible().sort((x,y) => score(y) - score(x));
+  const grid = el("div", { class:"grid" }), status = el("p", { class:"why" });
+  let found = [], count = 0;
+  const more = el("button", { class:"ghost wide", onclick:() => addMore() }, "Load more");
+  const back = () => { run++; show(screen); };
+  function addMore() {
+    grid.append(...found.slice(count, count + 60).map(m => card(m, () => detail({ picks:[m], live:false, dropped:[], browse:true, from:back }, 0))));
+    count = Math.min(count + 60, found.length);
+    more.hidden = count >= found.length;
+    status.textContent = found.length ? `Showing ${count} of ${found.length}.` : "Nothing found.";
+  }
+  function filter() {
+    const text = search.value.trim().toLowerCase();
+    found = list.filter(m => (!text || m.title.toLowerCase().includes(text)) &&
+      (!type.value || m.type === type.value) && (!lang.value || m.lang === lang.value));
+    count = 0;
+    grid.replaceChildren();
+    addMore();
+  }
+  const search = el("input", { type:"search", placeholder:"Search films and series", "aria-label":"Search films and series", oninput:filter });
+  const choose = (label, options) => el("select", { "aria-label":label, onchange:filter },
+    options.map(([value, name]) => el("option", { value }, name)));
+  const type = choose("Type", [["","Films and series"],["movie","Films"],["series","Series"]]);
+  const lang = choose("Language", [["","All languages"], ...orderedLangs().map(c => [c, LANGS[c]])]);
   const screen = el("section", { class:"screen" }, el("h3", {}, `All ${list.length} films and series`),
-    el("div", { class:"grid" }, list.map(m => card(m, () => detail({ picks:[m], live:false, dropped:[], browse:true, from:() => { run++; show(screen); } }, 0)))));
+    el("div", { class:"search filters" }, search, type, lang), grid, status, more);
+  filter();
   show(screen);
 }
 
@@ -371,7 +398,7 @@ function detail(out, index) {
   const q = encodeURIComponent(m.title), qy = encodeURIComponent(`${m.title} ${m.year || ""}`);
   const hours = m.runtime ? `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m` : "";
 
-  const scores = m.anime ? (m.rating ? [["AniList", `${m.rating}/10`]] : []) : out.live ? m.scores : m.rating ? [["IMDb", `about ${m.rating}/10`]] : [];
+  const scores = m.anime ? (m.rating ? [["AniList", `${m.rating}/10`]] : []) : m.tmdb && !out.live ? (m.rating ? [["TMDB", `${m.rating}/10`, `${m.votes.toLocaleString("en-IN")} votes`]] : []) : out.live ? m.scores : m.rating ? [["IMDb", `about ${m.rating}/10`]] : [];
   const reason = m.anime ? "See JustWatch below for where to stream it in India." : !p ? (out.live ? "No supported subscription app lists it right now." : "Streaming app not checked yet. See JustWatch below.")
     : m.checked ? `Checked ${m.checked}. Availability data from JustWatch.`
     : !out.live ? "Not verified yet. Please check JustWatch below."
@@ -451,7 +478,7 @@ function detail(out, index) {
     shelf(out.live ? "Viewers also liked" : "Similar in this catalogue", similar || [], openSimilar)));
 
   // Without live data, fill in cast, crew and a longer synopsis once they arrive.
-  if (!out.live && !m.anime && !m.daily) {
+  if (!out.live && !m.anime && !m.tmdb) {   // Wikipedia is matched by name, so only for hand-picked titles
     source.textContent = "Loading more details…";
     wikiDetails(m).then(d => {
       if (id !== run) return;
@@ -492,5 +519,6 @@ $("keyFields").hidden = !local;
 if (!local && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 welcome();
 // Redraw the home screen once posters arrive, if the visitor is still on it.
-loadDaily().catch(() => {});
-loadPosters().then(() => { if (stage.querySelector(".start")) welcome(); else if (stage.querySelector(".billboard")) home(); }).catch(() => {});
+const redraw = () => { if (stage.querySelector(".start.home")) welcome(); else if (stage.querySelector(".billboard")) home(); };
+loadDaily().then(redraw).catch(() => {});
+loadPosters().then(redraw).catch(() => {});

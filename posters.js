@@ -27,8 +27,9 @@ function pageFor(query, title) {
 }
 
 async function loadPosters() {
-  for (let i = 0; i < DEMO.length; i += 50) {          // the API takes 50 titles at a time
-    const batch = DEMO.slice(i, i + 50);
+  const own = DEMO.filter(m => !m.tmdb);               // catalogue titles come with posters
+  for (let i = 0; i < own.length; i += 50) {           // the API takes 50 titles at a time
+    const batch = own.slice(i, i + 50);
     const { query } = await wikiQuery({ prop:"pageimages", piprop:"thumbnail", pithumbsize:500, pilicense:"any", pilimit:50, titles:batch.map(wikiTitle).join("|") });
     batch.forEach(m => { const src = pageFor(query, wikiTitle(m))?.thumbnail?.source; if (src) m.poster = src; });
   }

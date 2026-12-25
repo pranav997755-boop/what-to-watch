@@ -26,10 +26,16 @@ const RELAX = [["era","release period"],["time","length"],["rating","minimum rat
 
 const wantedGenres = a => a.genre !== "any" ? [a.genre] : (MOODS[a.mood] || []);
 const inEra = (year, era) => era === "new" ? year >= 2021 : era === "modern" ? year >= 2010 && year <= 2020 : era === "classic" ? year < 2010 : true;
-const inTime = (min, time) => !min || (time === "short" ? min <= 125 : time === "medium" ? min <= 160 : true);
+const inTime = (m, time) => {
+  if (time !== "short" && time !== "medium") return true;
+  if (m.len) return m.len <= (time === "short" ? 1 : 2);   // length group from the catalogue
+  return !m.runtime || m.runtime <= (time === "short" ? 125 : 160);
+};
 // Ranking: rating, plus how many publications and YouTube channels recommend the title.
-const score = (m, yt) => (m.rating || 7.3) + Math.min(m.sources?.length || 0, 4) * .5 + Math.min(youtubeMentions(m, yt), 4) * .3;
-const shuffleRank = (list, yt) => list.map(m => ({ m, s:score(m, yt) + Math.random() })).sort((x,y) => y.s - x.s).map(x => x.m);
+// Catalogue scores are pulled towards average when few people voted.
+const baseScore = m => !m.tmdb ? m.rating || 7.3 : m.rating ? (m.rating * m.votes + 6.5 * 150) / (m.votes + 150) : 5.5;
+const score = (m, yt) => baseScore(m) + Math.min(m.sources?.length || 0, 4) * .5 + Math.min(youtubeMentions(m, yt), 4) * .3;
+const shuffleRank = (list, yt, extra = () => 0) => list.map(m => ({ m, s:score(m, yt) + extra(m) + Math.random() })).sort((x,y) => y.s - x.s).map(x => x.m);
 
 // Stand-ins so picks still work if youtube.js fails to load. That file replaces them.
 function youtubeKey() { return ""; }
@@ -64,27 +70,26 @@ async function withRelaxing(answers, search) {
 const ageLimit = a => a.who === "kids" ? 10 : a.who === "family" ? Math.min(a.age || 15, 15) : a.age || 15;
 // Our own cautious estimate for the demo list, not official certificates.
 const TEEN_OK = ["3 Idiots","Zindagi Na Milegi Dobara","Stree","Jab We Met","Kumbalangi Nights","Manjummel Boys","Premalu","96","Soorarai Pottru","Jersey","Sita Ramam","Inception","Interstellar","The Dark Knight","Kadaisi Vivasayi","The Man from Earth","Panchayat","Rocket Boys","Kota Factory"];
-const ageOk = (m, limit) => limit >= 18 || m.kid || (limit >= 13 && TEEN_OK.includes(m.title));
+const ageOk = (m, limit) => limit >= 18 || m.kid || (limit >= 13 && (m.teen || (!m.tmdb && TEEN_OK.includes(m.title))));
 // A gentle nudge by age. It only changes the order, never what is allowed.
 const ageBoost = (year, age) => age === 22 && year >= 2018 ? .4 : age === 50 && year < 2010 ? .5 : 0;
 
 function demoSearch(a) {
   const genres = wantedGenres(a);
+  // A closer mood match and a nudge by age raise a title, without outranking a much better one.
+  const fit = m => m.genres.filter(g => (MOODS[a.mood]||[]).includes(g)).length * .5 + ageBoost(m.year, a.age);
   return shuffleRank(DEMO.filter(m =>
     !a.exclude?.includes(`${m.title}|${m.year}`) &&
     (!a.format || a.format === "any" || m.type === a.format) &&
-    (a.fame !== "gems" || m.gem) && (a.fame !== "hits" || !m.gem) &&
+    (a.fame !== "gems" || m.gem) && (a.fame !== "hits" || (m.hit ?? !m.gem)) &&
     (!a.langs.length || a.langs.includes(m.lang)) &&
     (!genres.length || m.genres.some(g => genres.includes(g))) &&
     ageOk(m, ageLimit(a)) &&
     (a.who !== "family" || !m.genres.includes("Horror")) &&
-    inEra(m.year, a.era) && inTime(m.runtime, a.time) &&
+    inEra(m.year, a.era) && inTime(m, a.time) &&
     m.rating >= a.rating &&
     (!a.platforms.length || m.providers.some(p => a.platforms.includes(p)))
-  ), a.yt).sort((x,y) => { // mood matches first, nudged by age
-    const fit = m => m.genres.filter(g => (MOODS[a.mood]||[]).includes(g)).length + ageBoost(m.year, a.age);
-    return fit(y) - fit(x);
-  }).slice(0, 10);
+  ), a.yt, fit).slice(0, 10);
 }
 
 /* ---------- Live data: TMDB + OMDb ---------- */

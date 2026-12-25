@@ -183,3 +183,7 @@ h1,h2,h3,.brand{font-family:"Fraunces",Georgia,serif;font-weight:700;letter-spac
 @keyframes drift{to{transform:translateY(-50%)}}
 
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.search.filters{display:flex;flex-wrap:wrap;gap:8px}
+.search.filters input{flex:1 1 100%}
+.search.filters select{flex:1;padding:12px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit}
