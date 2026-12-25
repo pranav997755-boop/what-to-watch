@@ -1,6 +1,6 @@
 {
   "name": "What to Watch?",
-  "short_name": "Watch?",
+  "short_name": "WTW?",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
