@@ -37,7 +37,7 @@ function toTitle(a) {
 
 async function animeSearch(a) {
   const limit = ageLimit(a), seen = new Set(a.exclude || []), picks = [], dropped = [];
-  const wanted = wantedGenres(a).filter(g => !["Crime","Family","Animation"].includes(g));
+  const wanted = wantedGenres(a).filter(g => !["Crime","Family","Animation","Documentary","History"].includes(g));
   const base = {
     ids:limit < 13 ? ANIME_KIDS : limit < 18 ? ANIME_TEENS : undefined,
     genre:wanted[0], sort:[a.fame === "gems" ? "SCORE_DESC" : "POPULARITY_DESC"],
@@ -63,7 +63,7 @@ async function animeSearch(a) {
   }
   if (picks.some(m => m.close)) dropped.push("some of your other filters");
   // AniList has no such category, so say so rather than pretend it was applied.
-  if (["Crime","Family","Animation"].includes(a.genre)) dropped.push(`${a.genre} (the anime list has no such genre)`);
+  if (["Crime","Family","Animation","Documentary","History"].includes(a.genre)) dropped.push(`${a.genre} (the anime list has no such genre)`);
   return { picks, dropped, live:false };
 }
 

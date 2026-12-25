@@ -16,9 +16,14 @@ const GENRE_IDS = {
   // TMDB has fewer genres for series, so the nearest one stands in.
   series:{ Action:10759, Adventure:10759, Animation:16, Comedy:35, Crime:80, Drama:18, Family:10751, Fantasy:10765, Horror:9648, Mystery:9648, Romance:18, "Sci-Fi":10765, Thriller:80 }
 };
+// Each mood lists the genres that fit it. The genre question offers only these.
 const MOODS = {
-  happy:["Comedy","Adventure","Romance"], sad:["Comedy","Family"], emotional:["Drama","Family"],
-  cry:["Drama","Romance"], irritated:["Comedy","Animation"], frustrated:["Action","Thriller"]
+  happy:["Comedy","Adventure","Romance","Music"], sad:["Comedy","Family","Romance"], emotional:["Drama","Family","Romance"],
+  cry:["Drama","Romance"], irritated:["Comedy","Animation"], frustrated:["Action","Thriller","Crime"],
+  stressed:["Comedy","Animation","Family"], bored:["Thriller","Mystery","Action","Adventure"], lonely:["Comedy","Family","Romance"],
+  romantic:["Romance","Comedy"], excited:["Action","Adventure","Sci-Fi","Fantasy"], scared:["Horror"],
+  curious:["Documentary","Mystery","Sci-Fi","History"], motivated:["Drama","Documentary","History"],
+  nostalgic:["Family","Comedy","Romance"], escape:["Fantasy","Animation","Adventure","Sci-Fi"]
 };
 
 // Filters relaxed in this order when nothing matches. Genre, mood, language, audience and format are never relaxed.

@@ -1,6 +1,8 @@
 const NATIVE = { en:"", ko:"한국어", ja:"日本語", id:"Bahasa Indonesia", zh:"中文", th:"ไทย", es:"Español", fr:"Français", de:"Deutsch", it:"Italiano", pt:"Português", tr:"Türkçe", fa:"فارسی", ar:"العربية", hi:"हिन्दी", ta:"தமிழ்", te:"తెలుగు", ml:"മലയാളം", kn:"ಕನ್ನಡ", mr:"मराठी", bn:"বাংলা", pa:"ਪੰਜਾਬੀ", gu:"ગુજરાતી", as:"অসমীয়া" };
 const AGES = { 10:"under 13", 15:"13 to 17", 22:"18 to 25", 30:"26 to 40", 50:"40 plus" };
-const MOOD_NAMES = { happy:"Happy", sad:"Sad", emotional:"Emotional", cry:"Make me cry", irritated:"Irritated", frustrated:"Frustrated" };
+const MOOD_NAMES = { happy:"Happy", sad:"Sad", emotional:"Emotional", cry:"Make me cry", irritated:"Irritated", frustrated:"Frustrated", stressed:"Stressed or tired", bored:"Bored", lonely:"Lonely", romantic:"Romantic", excited:"Excited", scared:"Spooky", curious:"Curious", motivated:"Need motivation", nostalgic:"Nostalgic", escape:"Want to escape" };
+const MOOD_HINTS = { happy:"Keep the good mood going", sad:"Something to cheer you up", emotional:"Stories with heart", cry:"Let it all out", irritated:"Laugh it off", frustrated:"Blow off some steam", stressed:"Easy, nothing heavy", bored:"Something gripping", lonely:"Warm company", romantic:"Love stories", excited:"Big and fast", scared:"Lights off", curious:"Learn or puzzle it out", motivated:"Stories that push you", nostalgic:"Comfort favourites", escape:"Another world" };
+const ALL_GENRES = ["Action","Adventure","Animation","Comedy","Crime","Documentary","Drama","Family","Fantasy","History","Horror","Music","Mystery","Romance","Sci-Fi","Thriller"];
 const QUESTIONS = [
   { key:"age", skip:() => !!getProfile(), title:"How old are you?", hint:"So every pick suits you. We don't save this.",
     options:[[10,"Under 13","Family-safe only"],[15,"13 – 17","Teen-friendly"],[22,"18 – 25",""],[30,"26 – 40",""],[50,"40+",""]] },
@@ -11,9 +13,15 @@ const QUESTIONS = [
   { key:"langs", title:"Which language tonight?", hint:"Pick one or more.", multi:true, skip:a => a.format === "anime",
     get options() { return orderedLangs().map(v => [v, LANGS[v], NATIVE[v]]); } },
   { key:"mood", title:"How are you feeling?", hint:"",
-    options:[...Object.entries(MOOD_NAMES).map(([v,l]) => [v, l, MOODS[v].join(", ")]), ["any","Open to anything",""]] },
-  { key:"genre", title:"Any genre in mind?", hint:"Or leave it to your mood.",
-    options:[["any","Go by mood",""], ...["Action","Comedy","Drama","Romance","Thriller","Crime","Horror","Family","Animation","Sci-Fi","Mystery"].map(g => [g, g, ""])] },
+    options:[...Object.entries(MOOD_NAMES).map(([v,l]) => [v, l, MOOD_HINTS[v]]), ["any","Open to anything",""]] },
+  { key:"genre", title:"Any genre in mind?",
+    get hint() { return MOODS[answers.mood] ? `These fit “${MOOD_NAMES[answers.mood]}”.` : "Or keep it open."; },
+    get options() {
+      const fits = MOODS[answers.mood];
+      // Leave out genres with nothing in the chosen format and languages.
+      const here = g => DEMO.some(m => m.genres.includes(g) && (!answers.format || answers.format === "any" || answers.format === "anime" || m.type === answers.format) && (!answers.langs.length || answers.langs.includes(m.lang)));
+      return [["any", fits ? "Any of these" : "Any genre", ""], ...(fits || ALL_GENRES).filter(here).map(g => [g, g, ""])];
+    } },
   { key:"who", title:"Who's watching?", hint:"",
     options:[["solo","Just me",""],["date","Partner / date",""],["friends","Friends",""],["family","Whole family","No horror"],["kids","With kids","Kid-safe only"]] },
   { key:"time", title:"How much time do you have?", hint:"", skip:a => a.format === "series" || a.format === "anime",
@@ -222,6 +230,8 @@ const flow = () => QUESTIONS.filter(q => !q.skip?.(answers));
 function ask() {
   const list = flow(), q = list[step], last = step === list.length - 1;
   if (q.key === "time") delete answers.skippedTime;
+  // A genre picked for an earlier mood may not fit the new one.
+  if (q.key === "genre" && answers.genre !== undefined && !q.options.some(([v]) => v === answers.genre)) delete answers.genre;
   const chosen = v => q.multi ? (answers[q.key] || []).includes(v) : answers[q.key] === v;
   const next = el("button", { class:"cta", onclick:advance }, last ? "Show my picks" : "Next");
   const cards = q.options.map(([value, label, sub]) =>
