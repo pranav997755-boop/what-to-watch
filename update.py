@@ -205,11 +205,30 @@ def save(name, data):
     (HERE / name).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def more_filename(region):
+    return filename(region).replace(".json", "-more.json")
+
+
+def split(titles, today):
+    """The app opens with the first list (what it is likely to suggest) and fetches the rest afterwards."""
+    recent = (datetime.date.fromisoformat(today) - datetime.timedelta(days=90)).isoformat()
+    first, rest, per_lang, new = [], [], {}, 0
+    for t in titles:  # most voted-on first
+        per_lang[t["lang"]] = per_lang.get(t["lang"], 0) + 1
+        fresh = t["date"] >= recent and t["poster"] and new < 200
+        new += bool(fresh)
+        wanted = (fresh or per_lang[t["lang"]] <= 300 or (t["votes"] >= 100 and t["rating"] >= 6)
+                  or (t["votes"] >= 20 and t["rating"] >= 7))
+        (first if wanted else rest).append(t)
+    return first, rest
+
+
 def keep_published(region):
-    data = published(filename(region))
-    if data:
-        (HERE / filename(region)).write_bytes(data)
-        print(f"{region}: kept the catalogue already published.")
+    for name in (filename(region), more_filename(region)):
+        data = published(name)
+        if data:
+            (HERE / name).write_bytes(data)
+            print(f"{region}: kept {name} as already published.")
 
 
 if __name__ == "__main__":
@@ -237,5 +256,7 @@ if __name__ == "__main__":
     scores.update({f"{t['series']}:{t['id']}": t["scores"] for t in everything if "scores" in t})
     save("scores.json", scores)
     for region, titles in found.items():
-        save(filename(region), {"updated": today, "titles": titles})
+        first, rest = split(titles, today)
+        save(more_filename(region), {"updated": today, "titles": rest})
+        save(filename(region), {"updated": today, "titles": first, "more": more_filename(region)})
     sys.exit(1 if failed else 0)

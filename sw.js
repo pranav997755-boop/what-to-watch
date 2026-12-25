@@ -1,6 +1,6 @@
 // Always try the network first; the saved copy is only used when offline.
-const CACHE = "wtw-v9";
-const FILES = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "privacy.html",
+const CACHE = "wtw-v10";
+const FILES = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "privacy.html",
   "data.js", "catalogue-extra.js", "buzz.js", "world.js", "posters.js", "engine.js", "sound.js", "youtube.js", "profile.js", "anime.js", "daily.js", "app.js"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

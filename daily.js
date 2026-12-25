@@ -23,16 +23,20 @@ async function loadDaily() {
   const key = m => `${m.type}|${m.title.toLowerCase()}|${m.year}`;
   const ours = new Map(DEMO.map(m => [key(m), m]));
   const seen = new Set();
-  data.titles.forEach(t => {
-    const full = fromCatalogue(t, data.updated), id = key(full), mine = ours.get(id);
+  const add = part => part.titles.forEach(t => {
+    const full = fromCatalogue(t, part.updated), id = key(full), mine = ours.get(id);
     if (seen.has(id)) return;   // two titles with one name and year: keep the better known
     seen.add(id);
     // Hand-picked titles keep their own details and take the current apps.
-    if (mine) Object.assign(mine, { tmdbId:full.tmdb, imdbId:full.imdbId, imdbScore:full.imdbScore, rtScore:full.rtScore, providers:full.providers, checked:data.updated, len:full.len, poster:mine.poster || full.poster });
+    if (mine) Object.assign(mine, { tmdbId:full.tmdb, imdbId:full.imdbId, imdbScore:full.imdbScore, rtScore:full.rtScore, providers:full.providers, checked:part.updated, len:full.len, poster:mine.poster || full.poster });
     else DEMO.push(full);
   });
+  add(data);
   // The hand-picked apps were noted for India, so elsewhere they are not shown unless confirmed.
   if (region !== "IN") DEMO.forEach(m => { if (!m.tmdb && !m.checked) m.providers = []; });
   const since = new Date(Date.now() - 90 * 864e5).toISOString().slice(0,10);
   daily = { updated:data.updated, new:DEMO.filter(m => m.date >= since && m.poster).sort((x,y) => y.votes - x.votes).slice(0,20) };
+  // The less known titles follow once the app is usable. Without them it still works.
+  if (data.more) setTimeout(() => fetch(data.more, { cache:"no-cache" })
+    .then(r => r.ok && r.json()).then(part => part && add(part)).catch(() => {}), 2500);
 }
