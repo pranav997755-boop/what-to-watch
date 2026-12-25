@@ -1,6 +1,6 @@
 const NATIVE = { en:"", ko:"한국어", ja:"日本語", id:"Bahasa Indonesia", zh:"中文", th:"ไทย", es:"Español", fr:"Français", de:"Deutsch", it:"Italiano", pt:"Português", tr:"Türkçe", fa:"فارسی", ar:"العربية", hi:"हिन्दी", ta:"தமிழ்", te:"తెలుగు", ml:"മലയാളം", kn:"ಕನ್ನಡ", mr:"मराठी", bn:"বাংলা", pa:"ਪੰਜਾਬੀ", gu:"ગુજરાતી", as:"অসমীয়া" };
 const AGES = { 10:"under 13", 15:"13 to 17", 22:"18 to 25", 30:"26 to 40", 50:"40 plus" };
-const MOOD_NAMES = { happy:"Light & happy", romantic:"Romantic", thrill:"Suspense", pumped:"Pumped up", emotional:"Emotional", scared:"Spooky", wonder:"Mind-bending" };
+const MOOD_NAMES = { happy:"Happy", sad:"Sad", emotional:"Emotional", cry:"Make me cry", irritated:"Irritated", frustrated:"Frustrated" };
 const QUESTIONS = [
   { key:"age", skip:() => !!getProfile(), title:"How old are you?", hint:"So every pick suits you. We don't save this.",
     options:[[10,"Under 13","Family-safe only"],[15,"13 – 17","Teen-friendly"],[22,"18 – 25",""],[30,"26 – 40",""],[50,"40+",""]] },
@@ -163,6 +163,8 @@ function home() {
           el("button", { class:"ghost", onclick:() => browse([featured], featured) }, "More info")))),
     el("button", { class:"banner", onclick:() => { Sound.select(); animeCollection(); } },
       el("strong", {}, "Anime collection"), el("span", {}, "Search films and series")),
+    el("button", { class:"banner", onclick:() => { Sound.select(); allTitles(); } },
+      el("strong", {}, "All films and series"), el("span", {}, `Browse all ${visible().length} titles`)),
     daily?.new.length && profileAge() >= 18 && shelf(`New releases, checked ${daily.updated}`, daily.new,
       (m) => detail({ picks:[m], live:false, dropped:[], browse:true }, 0)),
     row("Most recommended across the web", m => m.sources.length > 1, (x,y) => y.sources.length - x.sources.length),
@@ -175,6 +177,16 @@ function home() {
       return n >= 3 && row(`In ${name}`, m => m.lang === code);
     }),
     row("Watch with the family", m => m.kid)));
+}
+
+// Every title the profile's age allows. The home rows only show the top of each.
+function allTitles() {
+  run++;
+  setTab("Home");
+  const list = visible().sort((x,y) => x.title.localeCompare(y.title));
+  const screen = el("section", { class:"screen" }, el("h3", {}, `All ${list.length} films and series`),
+    el("div", { class:"grid" }, list.map(m => card(m, () => detail({ picks:[m], live:false, dropped:[], browse:true, from:() => { run++; show(screen); } }, 0)))));
+  show(screen);
 }
 
 /* ---------- Questions ---------- */
@@ -244,12 +256,23 @@ async function search() {
   if (id !== run) return;   // user navigated away
   if (!out.picks.length) return show(el("section", { class:"screen loading" },
     el("h2", {}, "Nothing matched that combination"),
-    el("p", { class:"note" }, out.error || "Try another language, format or audience."),
+    el("p", { class:"note" }, out.error || noMatchHint()),
     el("p", {}, el("button", { class:"cta", onclick:() => { step = 0; ask(); } }, "Change answers"))));
   Sound.reveal();
   shown = out.picks.map(pickId);
   lastResults = out;
   results(out);
+}
+
+// Says why a combination came up empty.
+function noMatchHint() {
+  const wanted = wantedGenres(answers);
+  if (wanted.includes("Horror") && wanted.length === 1) {
+    if (answers.who === "family") return "Horror is left out when the whole family is watching. Change who's watching, or pick another mood.";
+    if (ageLimit(answers) < 18) return "We have no horror here that suits this age and these answers.";
+  }
+  return wanted.length ? "We have nothing in that genre or mood for this language and format. Add a language or change the mood."
+    : "Try another language, format or audience.";
 }
 
 // Six different titles for the same answers.
@@ -300,7 +323,7 @@ function results(out) {
     out.restarted && "You've seen everything that fits, so we've started again from the top.",
     out.error,
     out.dropped.length && `${exact ? `${exact} of these matched everything. The rest are` : "Nothing matched everything, so these are"} close matches: we relaxed ${out.dropped.join(", ")}.`,
-    out.picks.length < PICKS && `Only ${out.picks.length} titles fit your language, format and age.`
+    out.picks.length < PICKS && `Only ${out.picks.length} title${out.picks.length > 1 ? "s" : ""} here fit your ${wantedGenres(answers).length ? "genre or mood, " : ""}language, format and age. We don't pad the list with other genres.`
   ].filter(Boolean);
 
   show(el("section", { class:"screen" },
@@ -324,7 +347,7 @@ function matchReasons(m, out) {
   const a = answers, limit = ageLimit(a), moodHits = m.genres.filter(g => (MOODS[a.mood] || []).includes(g));
   return [
     a.langs.includes(m.lang) && `In ${LANGS[m.lang]}, as you asked`,
-    moodHits.length && `${moodHits.join(" and ")} suits a ${MOOD_NAMES[a.mood].toLowerCase()} mood`,
+    moodHits.length && `${moodHits.join(" and ")}, picked for “${MOOD_NAMES[a.mood]}”`,
     m.genres.includes(a.genre) && `Your genre: ${a.genre}`,
     a.fame === "gems" && (m.gem || m.source) && "A lesser-known find",
     a.rating && m.rating >= a.rating && `Clears your ${a.rating}+ bar`,

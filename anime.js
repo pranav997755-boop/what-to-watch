@@ -47,7 +47,7 @@ async function animeSearch(a) {
     score:a.rating ? a.rating * 10 - 1 : a.fame === "gems" ? 74 : undefined
   };
   // Exact matches first, then fewer filters. The age list is never dropped.
-  const rounds = [base, { ...base, after:undefined, before:undefined, score:undefined, popularity:undefined }, { ids:base.ids }];
+  const rounds = [base, { ...base, after:undefined, before:undefined, score:undefined, popularity:undefined }, { ids:base.ids, genre:base.genre }];
   for (const [round, filters] of rounds.entries()) {
     for (let page = 1; page <= 4 && picks.length < PICKS; page++) {
       const data = await anilist({ ...filters, page });
@@ -61,7 +61,9 @@ async function animeSearch(a) {
     }
     if (picks.length >= PICKS) break;
   }
-  if (picks.some(m => m.close)) dropped.push("some of your filters");
+  if (picks.some(m => m.close)) dropped.push("some of your other filters");
+  // AniList has no such category, so say so rather than pretend it was applied.
+  if (["Crime","Family","Animation"].includes(a.genre)) dropped.push(`${a.genre} (the anime list has no such genre)`);
   return { picks, dropped, live:false };
 }
 

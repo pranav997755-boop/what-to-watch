@@ -17,12 +17,12 @@ const GENRE_IDS = {
   series:{ Action:10759, Adventure:10759, Animation:16, Comedy:35, Crime:80, Drama:18, Family:10751, Fantasy:10765, Horror:9648, Mystery:9648, Romance:18, "Sci-Fi":10765, Thriller:80 }
 };
 const MOODS = {
-  happy:["Comedy","Family","Animation"], romantic:["Romance"], thrill:["Thriller","Mystery","Crime"],
-  pumped:["Action","Adventure"], emotional:["Drama"], scared:["Horror"], wonder:["Fantasy","Sci-Fi","Adventure"]
+  happy:["Comedy","Adventure","Romance"], sad:["Comedy","Family"], emotional:["Drama","Family"],
+  cry:["Drama","Romance"], irritated:["Comedy","Animation"], frustrated:["Action","Thriller"]
 };
 
-// Filters relaxed in this order when nothing matches. Language, audience and format are never relaxed.
-const RELAX = [["era","release period"],["time","length"],["rating","minimum rating"],["platforms","your platforms"],["fame","hits or hidden gems"],["genre","genre and mood"]];
+// Filters relaxed in this order when nothing matches. Genre, mood, language, audience and format are never relaxed.
+const RELAX = [["era","release period"],["time","length"],["rating","minimum rating"],["platforms","your platforms"],["fame","hits or hidden gems"]];
 
 const wantedGenres = a => a.genre !== "any" ? [a.genre] : (MOODS[a.mood] || []);
 const inEra = (year, era) => era === "new" ? year >= 2021 : era === "modern" ? year >= 2010 && year <= 2020 : era === "classic" ? year < 2010 : true;
@@ -55,8 +55,7 @@ async function withRelaxing(answers, search) {
     if (picks.length >= PICKS || i >= RELAX.length) return { picks, dropped };
     const [key, label] = RELAX[i];
     const before = JSON.stringify(a);
-    if (key === "genre") { a.genre = "any"; a.mood = "any"; }
-    else a[key] = key === "platforms" ? [] : key === "rating" ? 0 : "any";
+    a[key] = key === "platforms" ? [] : key === "rating" ? 0 : "any";
     if (JSON.stringify(a) !== before) loosened.push(label);
   }
 }
