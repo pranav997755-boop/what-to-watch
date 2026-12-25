@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "30 0 * * *"
+    - cron: "30 0 * * *"   # 6:00 am India time
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,7 @@ jobs:
         continue-on-error: true
         env:
           TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          OMDB_KEY: ${{ secrets.OMDB_KEY }}
         run: python3 update.py
       - uses: actions/upload-pages-artifact@v3
         with:
