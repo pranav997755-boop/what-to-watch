@@ -1,5 +1,5 @@
 // Always try the network first; the saved copy is only used when offline.
-const CACHE = "wtw-v6";
+const CACHE = "wtw-v9";
 const FILES = ["./", "index.html", "styles.css", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "privacy.html",
   "data.js", "catalogue-extra.js", "buzz.js", "world.js", "posters.js", "engine.js", "sound.js", "youtube.js", "profile.js", "anime.js", "daily.js", "app.js"];
 

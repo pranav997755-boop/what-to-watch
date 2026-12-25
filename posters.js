@@ -35,6 +35,19 @@ async function loadPosters() {
   }
 }
 
+// The IMDb and Rotten Tomatoes page ids for one title, from Wikidata. Matched by TMDB id, never by name.
+async function siteIds(m) {
+  const known = /^tt\d+$/.test(m.imdbId) ? m.imdbId : "";
+  const tmdbId = Number(m.tmdb || m.tmdbId);
+  if (!tmdbId) return { imdb:known };
+  const sparql = `SELECT ?imdb ?rt WHERE { ?item wdt:${m.type === "series" ? "P4983" : "P4947"} "${tmdbId}". OPTIONAL { ?item wdt:P345 ?imdb } OPTIONAL { ?item wdt:P1258 ?rt } } LIMIT 1`;
+  const row = (await getJSON("https://query.wikidata.org/sparql", { format:"json", query:sparql })).results.bindings[0];
+  return {
+    imdb:known || (/^tt\d+$/.test(row?.imdb?.value) ? row.imdb.value : ""),
+    rt:/^(m|tv)\/[\w\-\/]+$/.test(row?.rt?.value) ? row.rt.value : ""
+  };
+}
+
 // Director, cast, music, writers, awards and a longer synopsis for one title.
 async function wikiDetails(m) {
   const { query } = await wikiQuery({ prop:"extracts|pageprops", exintro:1, explaintext:1, titles:wikiTitle(m) });

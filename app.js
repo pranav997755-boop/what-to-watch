@@ -31,7 +31,10 @@ const QUESTIONS = [
   { key:"rating", title:"How picky are you?", hint:"Minimum rating.",
     options:[[0,"Anything fun",""],[7,"7+","Good"],[8,"8+","Only the best"]] },
   { key:"platforms", title:"Which apps do you have?", hint:"We pick the right one for you. Skip to search all.", multi:true, optional:true, skip:a => a.format === "anime",
-    options:Object.entries(PLATFORMS).map(([v,p]) => [v, p.name, ""]) }
+    get options() {   // only apps that carry something where you live
+      const here = new Set(DEMO.flatMap(m => m.providers));
+      return Object.entries(PLATFORMS).filter(([v]) => here.has(v)).map(([v,p]) => [v, p.name, ""]);
+    } }
 ];
 
 const stage = document.getElementById("stage");
@@ -60,11 +63,14 @@ function poster(m) {
   return box;
 }
 
+// IMDb and Rotten Tomatoes side by side where known, otherwise the one rating we have.
+const ratingText = m => [m.imdbScore && `IMDb ${m.imdbScore}`, m.rtScore && `RT ${m.rtScore}%`].filter(Boolean).join(" · ") || (m.rating && `★ ${m.rating}`);
+
 // A poster card with the facts needed to choose at a glance.
 const card = (m, open) => el("button", { class:"card", onclick:() => { Sound.select(); open(); }, onmouseenter:Sound.hover },
   poster(m),
   el("strong", {}, m.title),
-  el("span", {}, [m.rating && `★ ${m.rating}`, m.year, LANGS[m.lang]].filter(Boolean).join(" · ")),
+  el("span", {}, [ratingText(m), m.year, LANGS[m.lang]].filter(Boolean).join(" · ")),
   m.genres && el("span", {}, m.genres.slice(0,2).join(", ")),
   m.sources?.length > 0 && el("em", {}, `${m.sources.length} recommend${m.sources.length > 1 ? "" : "s"} it`),
   m.providers?.[0] && el("em", {}, PLATFORMS[m.providers[0]].name));
@@ -116,6 +122,8 @@ function signup() {
     saveProfile({ name:name.value.trim(), age:+age.value, country:country.value });
     // Start clean, so nothing chosen for a different age or place is reused.
     featured = undefined; lastResults = undefined; answers = fresh();
+    // A different country has a different catalogue, so load the app again.
+    if (daily && (REGION_CODES[country.value] || "US") !== catalogueRegion) return location.reload();
     Sound.boom();
     welcome();
   } },
@@ -131,7 +139,8 @@ function welcome() {
   if (!getProfile()) return signup();
   run++;
   setTab("");
-  const pool = visible().filter(m => m.poster).sort(() => Math.random() - .5).slice(0, 18);
+  // Only well-known, grown-up-safe posters sit behind the headline.
+  const pool = visible().filter(m => m.poster && !forChildren(m) && (!m.tmdb || (m.votes >= 1000 && m.rating >= 7))).sort(() => Math.random() - .5).slice(0, 18);
   // Each column is listed twice so the drift can loop without a gap.
   const wall = el("div", { class:"wall", "aria-hidden":"true" }, [0,1,2].map(c => {
     const column = pool.filter((_, i) => i % 3 === c);
@@ -155,7 +164,8 @@ function home() {
   featured ||= visible().filter(m => m.rating >= 8.3).sort(() => Math.random() - .5)[0] || visible()[0];
   const browse = (list, m) => detail({ picks:list, live:false, dropped:[], browse:true }, list.indexOf(m));
   // Scored and sorted once: thousands of titles are too many to redo for every row.
-  const ranked = visible().map(m => [score(m), m]).sort((x,y) => y[0] - x[0]).map(x => x[1]);
+  const adult = profileAge() >= 18;
+  const ranked = visible().filter(m => !(m.tmdb && adult && forChildren(m))).map(m => [score(m), m]).sort((x,y) => y[0] - x[0]).map(x => x[1]);
   const row = (title, filter, sort) => {
     const matches = ranked.filter(filter);
     const list = (sort ? matches.sort(sort) : matches).slice(0, 20);
@@ -348,7 +358,7 @@ function results(out) {
       poster(m),
       el("span", { class:"rank" }, String(i + 1)),
       el("strong", {}, m.title),
-      el("span", {}, [m.rating && `★ ${m.rating}`, m.year, LANGS[m.lang]].filter(Boolean).join(" · ")),
+      el("span", {}, [ratingText(m), m.year, LANGS[m.lang]].filter(Boolean).join(" · ")),
       el("span", {}, m.genres.slice(0,3).join(", ")),
       why.map(r => el("small", {}, r)),
       el("em", {}, [m.close && "Close match", app?.name].filter(Boolean).join(" · ")));
@@ -408,22 +418,33 @@ function detail(out, index) {
   const q = encodeURIComponent(m.title), qy = encodeURIComponent(`${m.title} ${m.year || ""}`);
   const hours = m.runtime ? `${Math.floor(m.runtime / 60)}h ${m.runtime % 60}m` : "";
 
-  const scores = m.anime ? (m.rating ? [["AniList", `${m.rating}/10`]] : []) : m.tmdb && !out.live ? (m.rating ? [["TMDB", `${m.rating}/10`, `${m.votes.toLocaleString("en-IN")} votes`]] : []) : out.live ? m.scores : m.rating ? [["IMDb", `about ${m.rating}/10`]] : [];
-  const reason = m.anime ? "See JustWatch below for where to stream it in India." : !p ? (out.live ? "No supported subscription app lists it right now." : "Streaming app not checked yet. See JustWatch below.")
+  const both = [m.imdbScore && ["IMDb", `${m.imdbScore}/10`], m.rtScore && ["Rotten Tomatoes", `${m.rtScore}%`]].filter(Boolean);
+  const scores = both.length && !out.live ? both : m.anime ? (m.rating ? [["AniList", `${m.rating}/10`]] : []) : m.tmdb && !out.live ? (m.rating ? [["TMDB", `${m.rating}/10`, `${m.votes.toLocaleString("en-IN")} votes`]] : []) : out.live ? m.scores : m.rating ? [["IMDb", `about ${m.rating}/10`]] : [];
+  const reason = m.anime ? "See JustWatch below for where to stream it." : !p ? (out.live ? "No supported subscription app lists it right now." : "Streaming app not checked yet. See JustWatch below.")
     : m.checked ? `Checked ${m.checked}. Availability data from JustWatch.`
     : !out.live ? "Not verified yet. Please check JustWatch below."
     : owned.includes(platform) ? "Auto-picked from the apps you have."
     : "Not on your selected apps, but available here.";
   const elsewhere = [
-    ["IMDb", m.imdbId ? `https://www.imdb.com/title/${encodeURIComponent(m.imdbId)}/` : `https://www.imdb.com/find/?q=${q}&s=tt`],
-    ["Rotten Tomatoes", `https://www.rottentomatoes.com/search?search=${q}`],
     ["Metacritic", `https://www.metacritic.com/search/${q}/`],
     ["Letterboxd", `https://letterboxd.com/search/${q}/`],
-    ["JustWatch", m.watchLink || `https://www.justwatch.com/in/search?q=${q}`],
+    ["JustWatch", m.watchLink || `https://www.justwatch.com/${(catalogueRegion === "GB" ? "uk" : catalogueRegion.toLowerCase())}/search?q=${q}`],
     ["Reddit talk", `https://www.reddit.com/search/?q=${qy}`],
     ["Google", `https://www.google.com/search?q=${qy}`]
   ];
   if (m.anime) elsewhere.unshift(["AniList", m.url]);
+
+  // IMDb and Rotten Tomatoes: search pages first, swapped for the exact title once it is looked up.
+  const imdbPage = link("ghost", `https://www.imdb.com/find/?q=${qy}&s=tt`, "IMDb rating and more like this");
+  const imdbReviews = link("ghost", `https://www.imdb.com/find/?q=${qy}&s=tt`, "IMDb reviews");
+  const tomatoes = link("ghost", `https://www.rottentomatoes.com/search?search=${q}`, "Rotten Tomatoes scores and reviews");
+  const exactLinks = ({ imdb, rt }) => {
+    if (imdb) {
+      imdbPage.href = `https://www.imdb.com/title/${imdb}/`;
+      imdbReviews.href = `https://www.imdb.com/title/${imdb}/reviews/`;
+    }
+    if (rt) tomatoes.href = `https://www.rottentomatoes.com/${rt}`;
+  };
 
   const about = el("p", { class:"about" }, m.about || m.overview);
   const facts = el("dl", { class:"facts" });
@@ -469,6 +490,9 @@ function detail(out, index) {
         quizzed && el("ul", { class:"reasons" }, matchReasons(m, out).map(r => el("li", {}, r))),
         )),
 
+    !under18 && el("section", {}, el("h3", {}, "Ratings and reviews"),
+      el("div", { class:"sources" }, imdbPage, imdbReviews, tomatoes)),
+
     m.sources?.length > 0 && !under18 && el("section", {}, el("h3", {}, "Who recommends it"),
       el("div", { class:"sources" }, m.sources.map(s => link("ghost", s.url, s.name)))),
 
@@ -486,6 +510,8 @@ function detail(out, index) {
           [x.rating || "–", x.year, LANGS[x.lang] || x.lang, x.genres.slice(0,2).join(", "), PLATFORMS[bestPlatform(x, owned)]?.name || "–"].map(v => el("td", {}, String(v)))))))),
 
     shelf(out.live ? "Viewers also liked" : "Similar in this catalogue", similar || [], openSimilar)));
+
+  if (!under18 && !m.anime) siteIds(m).then(ids => { if (id === run) exactLinks(ids); }).catch(() => {});
 
   // Without live data, fill in cast, crew and a longer synopsis once they arrive.
   if (!out.live && !m.anime && !m.tmdb) {   // Wikipedia is matched by name, so only for hand-picked titles

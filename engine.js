@@ -5,8 +5,33 @@ const PLATFORMS = {
   sonyliv:   { name:"SonyLIV",     match:/sony ?liv/i,          url:()=>"https://www.sonyliv.com/" },
   zee5:      { name:"ZEE5",        match:/zee5/i,               url:()=>"https://www.zee5.com/search" },
   aha:       { name:"aha",         match:/^aha/i,               url:()=>"https://www.aha.video/" },
-  sunnxt:    { name:"Sun NXT",     match:/sun ?nxt/i,           url:()=>"https://www.sunnxt.com/" }
+  sunnxt:    { name:"Sun NXT",     match:/sun ?nxt/i,           url:()=>"https://www.sunnxt.com/" },
+  // Apps used in other countries. These appear through the daily catalogue.
+  appletv:    { name:"Apple TV+",   match:/^apple tv(\+| plus)?$/i, url:t=>`https://tv.apple.com/search?term=${t}` },
+  disney:     { name:"Disney+",     match:/^disney ?(\+|plus)$/i,   url:()=>"https://www.disneyplus.com/" },
+  max:        { name:"Max",         match:/^(hbo )?max$/i,          url:()=>"https://www.max.com/" },
+  hulu:       { name:"Hulu",        match:/^hulu/i,                 url:t=>`https://www.hulu.com/search?q=${t}` },
+  paramount:  { name:"Paramount+",  match:/^paramount ?(\+|plus)/i, url:()=>"https://www.paramountplus.com/" },
+  peacock:    { name:"Peacock",     match:/^peacock/i,              url:()=>"https://www.peacocktv.com/" },
+  crunchyroll:{ name:"Crunchyroll", match:/^crunchyroll/i,          url:t=>`https://www.crunchyroll.com/search?q=${t}` },
+  mubi:       { name:"MUBI",        match:/^mubi$/i,                url:()=>"https://mubi.com/" },
+  lionsgate:  { name:"Lionsgate Play", match:/^lionsgate ?play/i,   url:()=>"https://www.lionsgateplay.com/" },
+  discovery:  { name:"discovery+",  match:/^discovery ?(\+|plus)/i, url:()=>"https://www.discoveryplus.com/" },
+  hoichoi:    { name:"hoichoi",     match:/^hoichoi/i,              url:()=>"https://www.hoichoi.tv/" },
+  viu:        { name:"Viu",         match:/^viu$/i,                 url:()=>"https://www.viu.com/" },
+  vidio:      { name:"Vidio",       match:/^vidio/i,                url:()=>"https://www.vidio.com/" },
+  unext:      { name:"U-NEXT",      match:/^u-?next/i,              url:()=>"https://video.unext.jp/" },
+  wavve:      { name:"wavve",       match:/^wavve/i,                url:()=>"https://www.wavve.com/" },
+  tving:      { name:"TVING",       match:/^tving/i,                url:()=>"https://www.tving.com/" },
+  watcha:     { name:"Watcha",      match:/^watcha/i,               url:()=>"https://watcha.com/" },
+  shahid:     { name:"Shahid",      match:/^shahid/i,               url:()=>"https://shahid.mbc.net/" },
+  stan:       { name:"Stan",        match:/^stan$/i,                url:()=>"https://www.stan.com.au/" },
+  crave:      { name:"Crave",       match:/^crave/i,                url:()=>"https://www.crave.ca/" },
+  iplayer:    { name:"BBC iPlayer", match:/^bbc iplayer/i,          url:()=>"https://www.bbc.co.uk/iplayer" },
+  itvx:       { name:"ITVX",        match:/^itvx/i,                 url:()=>"https://www.itv.com/" }
 };
+// The catalogue follows the country chosen at sign-up.
+const REGION_CODES = { India:"IN", Australia:"AU", Bangladesh:"BD", Canada:"CA", Germany:"DE", Indonesia:"ID", Japan:"JP", Nepal:"NP", "Saudi Arabia":"SA", Singapore:"SG", "South Korea":"KR", "Sri Lanka":"LK", "United Arab Emirates":"AE", "United Kingdom":"GB", "United States":"US", Other:"US" };
 // World languages are listed first, Indian languages below them.
 const WORLD_LANGS = { en:"English", ko:"Korean", ja:"Japanese", id:"Indonesian", zh:"Chinese", th:"Thai", es:"Spanish", fr:"French", de:"German", it:"Italian", pt:"Portuguese", tr:"Turkish", fa:"Persian", ar:"Arabic" };
 const INDIAN_LANGS = { hi:"Hindi", ta:"Tamil", te:"Telugu", ml:"Malayalam", kn:"Kannada", mr:"Marathi", bn:"Bengali", pa:"Punjabi", gu:"Gujarati", as:"Assamese" };
@@ -27,7 +52,7 @@ const MOODS = {
 };
 
 // Filters relaxed in this order when nothing matches. Genre, mood, language, audience and format are never relaxed.
-const RELAX = [["era","release period"],["time","length"],["rating","minimum rating"],["platforms","your platforms"],["fame","hits or hidden gems"]];
+const RELAX = [["era","release period"],["time","length"],["rating","minimum rating"],["platforms","your platforms"],["fame","hits or hidden gems"],["floor","how well known they are"]];
 
 const wantedGenres = a => a.genre !== "any" ? [a.genre] : (MOODS[a.mood] || []);
 const inEra = (year, era) => era === "new" ? year >= 2021 : era === "modern" ? year >= 2010 && year <= 2020 : era === "classic" ? year < 2010 : true;
@@ -79,6 +104,14 @@ const ageOk = (m, limit) => limit >= 18 || m.kid || (limit >= 13 && (m.teen || (
 // A gentle nudge by age. It only changes the order, never what is allowed.
 const ageBoost = (year, age) => age === 22 && year >= 2018 ? .4 : age === 50 && year < 2010 ? .5 : 0;
 
+// Made for children: cartoons, kids' shows and light family fare. A family drama is not counted.
+const forChildren = m => m.genres.includes("Kids") || m.genres.includes("Animation") ||
+  (m.genres.includes("Family") && !m.genres.some(g => ["Drama","Romance","Action","Crime","Thriller"].includes(g)));
+// Grown-ups watching without children see those only if they ask for that genre.
+const grownUps = a => ageLimit(a) >= 18 && a.who !== "family" && a.who !== "kids" && !["Family","Animation"].includes(a.genre);
+// Catalogue titles need enough votes and a fair score before they are suggested.
+const wellEnough = (m, a) => !m.tmdb || a.floor === "any" || (m.votes >= (a.fame === "gems" ? 20 : 100) && m.rating >= 6);
+
 function demoSearch(a) {
   const genres = wantedGenres(a);
   // A closer mood match and a nudge by age raise a title, without outranking a much better one.
@@ -86,6 +119,7 @@ function demoSearch(a) {
   return shuffleRank(DEMO.filter(m =>
     !a.exclude?.includes(`${m.title}|${m.year}`) &&
     (!a.format || a.format === "any" || m.type === a.format) &&
+    !(m.tmdb && grownUps(a) && forChildren(m)) && wellEnough(m, a) &&
     (a.fame !== "gems" || m.gem) && (a.fame !== "hits" || (m.hit ?? !m.gem)) &&
     (!a.langs.length || a.langs.includes(m.lang)) &&
     (!genres.length || m.genres.some(g => genres.includes(g))) &&
